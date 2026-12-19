@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FirstMap · U本位量价</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <meta name="description" content="FirstMap 用来查看 U 本位合约的价格与成交量。K 线、自选、DIY 均线、热力图、分化和异常筛选。" />
+  <style>
+    :root {
+      --bg: #0b0f16;
+      --panel: #121826;
+      --fg: #e8edf4;
+      --muted: #8b97a8;
+      --line: rgba(255, 255, 255, 0.08);
+      --gold: #f5c84b;
+      --gold-2: #d4a017;
+      --up: #26a69a;
+      --down: #ef5350;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font: 15px/1.6 "Segoe UI", "Microsoft YaHei UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    .glow {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background:
+        radial-gradient(880px 520px at 8% 0%, rgba(245, 200, 75, 0.16), transparent 58%),
+        radial-gradient(720px 480px at 92% 18%, rgba(38, 166, 154, 0.14), transparent 60%),
+        radial-gradient(640px 420px at 70% 100%, rgba(239, 83, 80, 0.1), transparent 62%);
+      animation: drift 24s ease-in-out infinite alternate;
+    }
+    .grid {
+      position: fixed;
+      inset: -48px;
+      z-index: -1;
+      background-image:
+        linear-gradient(var(--line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--line) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(ellipse at 50% 18%, #000 18%, transparent 72%);
+      animation: pan 40s linear infinite;
+    }
+    @keyframes drift { to { transform: scale(1.05) translate(-1%, 1%); } }
+    @keyframes pan { to { transform: translate(48px, 48px); } }
+    .wrap { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+    nav { display: flex; align-items: center; gap: 22px; padding: 18px 0; }
+    .logo { display: flex; align-items: center; gap: 10px; font-weight: 750; }
+    .mark {
+      width: 42px; height: 42px; display: block; flex: none;
+    }
+    .logo small { display: block; color: var(--muted); font-size: 11px; font-weight: 450; }
+    .links { display: flex; gap: 18px; margin-left: auto; color: var(--muted); font-size: 14px; }
+    .links a:hover { color: var(--fg); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line);
+      background: rgba(255,255,255,0.04); font-weight: 650; font-size: 14px;
+      transition: transform 0.15s, background 0.15s, box-shadow 0.2s;
+    }
+    .btn:hover { transform: translateY(-1px); background: rgba(255,255,255,0.08); }
+    .btn.gold {
+      border: 0; color: #1b1404;
+      background: linear-gradient(90deg, #ffe08a, var(--gold) 40%, var(--gold-2));
+      box-shadow: 0 8px 24px rgba(212, 160, 23, 0.22);
+    }
+    .lang {
+      background: transparent; color: var(--muted); border: 1px solid var(--line);
+      border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit;
+    }
+    .hero {
+      display: grid; grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+      gap: 42px; align-items: center; padding: 28px 0 64px;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 4px 12px; border-radius: 999px;
+      border: 1px solid rgba(245, 200, 75, 0.35);
+      background: rgba(245, 200, 75, 0.1); color: #ffe08a; font-size: 12px;
+    }
+    .eyebrow i {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--up);
+      box-shadow: 0 0 0 4px rgba(38, 166, 154, 0.18);
+    }
+    h1 { margin: 14px 0 12px; font-size: clamp(36px, 4.8vw, 58px); line-height: 1.08; letter-spacing: -0.02em; }
+    h1 em {
+      font-style: normal;
+      background: linear-gradient(90deg, #7ddecf, #26a69a 40%, #f5c84b);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .lead { margin: 0 0 22px; max-width: 480px; color: var(--muted); font-size: 16px; }
+    .cta { display: flex; flex-wrap: wrap; gap: 10px; }
+    .cta small { width: 100%; color: var(--muted); font-size: 12px; }
+    .demo {
+      border-radius: 18px; border: 1px solid var(--line);
+      background: rgba(16, 20, 28, 0.88);
+      box-shadow: 0 30px 80px rgba(0,0,0,0.45);
+      overflow: hidden;
+    }
+    .demo-bar {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 14px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px;
+    }
+    .demo-bar .dot { width: 9px; height: 9px; border-radius: 50%; background: #2a3548; }
+    .demo-bar .dot:nth-child(1) { background: #ef535088; }
+    .demo-bar .dot:nth-child(2) { background: #f5c84b88; }
+    .demo-bar .dot:nth-child(3) { background: #26a69a88; }
+    .demo-bar .name { margin-left: 6px; color: var(--fg); font-weight: 700; }
+    .demo-bar .seg { display: flex; gap: 4px; margin-left: 8px; }
+    .demo-bar .seg b { padding: 1px 6px; border-radius: 5px; font-weight: 550; }
+    .demo-bar .seg b.on { background: rgba(38, 166, 154, 0.18); color: #8fe0d4; }
+    .demo-bar .price { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 750; color: var(--up); }
+    .stage { display: grid; grid-template-columns: 54px 1fr; min-height: 390px; }
+    .rail {
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      padding: 10px 0; background: #101722; border-right: 1px solid var(--line); font-size: 10px; color: var(--muted);
+    }
+    .rail i {
+      width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center;
+      border: 1px solid transparent;
+    }
+    .rail i.on { color: var(--gold); background: rgba(245, 200, 75, 0.1); border-color: rgba(212, 160, 23, 0.45); }
+    .rail i.lock { opacity: 0.55; }
+    canvas { width: 100%; height: 390px; display: block; }
+    .chips { display: flex; gap: 8px; padding: 0 12px 12px; }
+    .chip {
+      padding: 6px 10px; border-radius: 8px; font-size: 12px; color: var(--muted);
+      background: rgba(11, 15, 22, 0.8); border: 1px solid var(--line);
+    }
+    .chip b { color: var(--fg); }
+    section { padding: 28px 0 64px; }
+    .kicker { color: var(--gold); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; }
+    .sec-head { max-width: 640px; margin-bottom: 22px; }
+    .sec-head h2, .block h2 { margin: 8px 0; font-size: clamp(26px, 3vw, 36px); line-height: 1.2; }
+    .sec-head p, .block p { margin: 0; color: var(--muted); }
+    .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .card {
+      padding: 20px; border-radius: 16px; border: 1px solid var(--line);
+      background: rgba(18, 24, 38, 0.72);
+    }
+    .card h3 { margin: 10px 0 6px; font-size: 17px; }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    .badge {
+      display: inline-flex; padding: 2px 8px; border-radius: 999px; font-size: 11px;
+      color: #1b1404; background: linear-gradient(90deg, #ffe08a, var(--gold));
+    }
+    .ico {
+      width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+      color: var(--gold); background: rgba(245, 200, 75, 0.1); border: 1px solid rgba(245, 200, 75, 0.28);
+      font-size: 13px; font-weight: 750;
+    }
+    .formula {
+      margin-top: 10px; padding: 8px 10px; border-radius: 8px;
+      background: #0e141e; color: #d5deea; font-size: 12px; font-variant-numeric: tabular-nums;
+    }
+    .split {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px;
+    }
+    .pane { padding: 22px; border-radius: 16px; border: 1px solid var(--line); background: rgba(18, 24, 38, 0.72); }
+    .pane h3 { margin: 0 0 10px; }
+    .pane li { margin: 8px 0; color: var(--muted); }
+    .pane.member { border-color: rgba(245, 200, 75, 0.35); background: linear-gradient(180deg, rgba(245,200,75,0.08), rgba(18,24,38,0.8)); }
+    .visuals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+    .visual { padding: 16px; border-radius: 16px; border: 1px solid var(--line); background: #101722; min-height: 150px; }
+    .visual h3 { margin: 10px 0 4px; font-size: 15px; }
+    .visual p { margin: 0; color: var(--muted); font-size: 13px; }
+    .bars, .beams { display: flex; align-items: flex-end; gap: 4px; height: 72px; }
+    .bars i, .beams i { flex: 1; border-radius: 3px 3px 0 0; background: linear-gradient(180deg, #f5c84b, #26a69a); }
+    .beams { flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; height: 72px; }
+    .beams i { height: 7px; flex: none; border-radius: 99px; }
+    .candle-row { display: flex; align-items: flex-end; gap: 6px; height: 72px; }
+    .candle-row b { width: 10px; border-radius: 2px; display: block; }
+    .candle-row b.up { background: var(--up); }
+    .candle-row b.down { background: var(--down); }
+    .candle-row b.gold { box-shadow: 0 0 0 2px #f5c84b; }
+    .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .step { padding: 16px; border-radius: 14px; border: 1px solid var(--line); background: rgba(18, 24, 38, 0.6); }
+    .step .n {
+      width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+      color: #1b1404; background: var(--gold); font-weight: 750; margin-bottom: 10px;
+    }
+    .step h3 { margin: 0 0 6px; font-size: 16px; }
+    .step p { margin: 0; color: var(--muted); font-size: 13px; }
+    .final { text-align: center; padding: 20px 0 70px; }
+    .final h2 { margin: 0 0 8px; font-size: clamp(28px, 3vw, 40px); }
+    .final p { color: var(--muted); margin: 0 0 18px; }
+    footer {
+      display: flex; flex-wrap: wrap; gap: 8px 22px;
+      border-top: 1px solid var(--line); padding: 18px 0 28px; color: var(--muted); font-size: 12px;
+    }
+    footer span:last-child { margin-left: auto; }
+    @media (max-width: 980px) {
+      .hero, .split, .visuals, .cards, .flow { grid-template-columns: 1fr; }
+      .links { display: none; }
+      .stage, canvas { min-height: 280px; height: 280px; }
+      canvas { height: 280px; }
+      footer span:last-child { margin-left: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .glow, .grid { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="glow"></div>
+  <div class="grid"></div>
+  <div class="wrap">
+    <nav>
+      <a class="logo" href="/">
+        <img class="mark" src="/favicon.svg" alt="" />
+        <div>FirstMap<small data-t="logo.sub">U 本位量价</small></div>
+      </a>
+      <div class="links">
+        <a href="#features" data-t="nav.features">功能</a>
+        <a href="#member" data-t="nav.member">会员</a>
+      </div>
+      <button class="lang" id="lang" type="button">EN</button>
+      <a class="btn" href="/login" data-t="nav.login">登录</a>
+      <a class="btn gold" href="/app" data-t="nav.enter">进入工作台</a>
+    </nav>
+
+    <header class="hero">
+      <div>
+        <div class="eyebrow"><i></i><span data-t="hero.eye">量价交易者更简单的图表</span></div>
+        <h1><span data-t="hero.a">构建个性化的指标</span><br /><em data-t="hero.b">更简洁的量价分析</em></h1>
+        <p class="lead" data-t="hero.lead">FirstMap 旨在通过 K 线、成交量等一手信息，构建高维度的指标。无论是均线系统、成交量分布，还是价格行为，你都可以自己 DIY。寻找当前行情的蛛丝马迹。</p>
+        <div class="cta">
+          <a class="btn gold" href="/app" data-t="nav.enter">进入工作台</a>
+          <a class="btn" href="#features" data-t="hero.more">功能说明</a>
+          <small data-t="hero.note">邮箱或 Google 登录。热力和分化现在都能用。异常筛选需要会员。</small>
+        </div>
+      </div>
+      <div class="demo" aria-hidden="true">
+        <div class="demo-bar">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <span class="name">BTCUSDT</span>
+          <span class="seg"><b>5m</b><b class="on">15m</b><b>1h</b><b>4h</b></span>
+          <span class="price" id="demo-price">84,960</span>
+        </div>
+        <div class="stage">
+          <aside class="rail">
+            <i class="on">热</i>
+            <i class="on">分</i>
+            <i class="on">异</i>
+            <i>DIY</i>
+            <i>线</i>
+          </aside>
+          <canvas id="demo"></canvas>
+        </div>
+        <div class="chips">
+          <div class="chip">POC <b id="demo-poc">84,775</b></div>
+          <div class="chip" data-t="chip.heat">右侧是这段可见区间的成交量</div>
+          <div class="chip" data-t="chip.gold">金色描边是更醒目的 K 线</div>
+        </div>
+      </div>
+    </header>
+
+    <section id="features">
+      <div class="sec-head">
+        <div class="kicker">Chart</div>
+        <h2 data-t="feat.title">不再迷信 MACD、KDJ 等二手指标，量价才是行情的本质</h2>
+        <p data-t="feat.lead">传统的副图指标和均线，要么落后，要么失真，要么和所有人共振。在 FirstMap 中你可以微调参数找到有效支撑的均线，也可以寻找你想要的关键 K 线。</p>
+      </div>
+      <div class="cards">
+        <article class="card">
+          <div class="ico">K</div>
+          <h3 data-t="c1.t">K 线和成交量</h3>
+          <p data-t="c1.p">主图默认只有 K 线和成交量，页面更流畅、更简洁。</p>
+        </article>
+        <article class="card">
+          <div class="ico">自</div>
+          <h3 data-t="c2.t">自选和报价</h3>
+          <p data-t="c2.p">你可以把常看的品种留在右侧自选。还可以查看其他品种的迷你走势。</p>
+        </article>
+        <article class="card">
+          <div class="ico">DIY</div>
+          <h3 data-t="c3.t">DIY 均线</h3>
+          <p data-t="c3.p">每根均线都有三个维度调节：周期、成交量权重、时间权重。</p>
+          <div class="formula">Σ(典型价 × 量权 × 时权) / Σ(量权 × 时权)</div>
+        </article>
+        <article class="card">
+          <div class="ico">线</div>
+          <h3 data-t="c4.t">价位线</h3>
+          <p data-t="c4.p">在主图上点一条水平线，标出自己要盯的价格。拖动可以改，截图时也会留在图上。</p>
+        </article>
+        <article class="card">
+          <div class="ico">热</div>
+          <h3 data-t="c5.t">VP热力图</h3>
+          <p data-t="c5.p">把当前可见 K 线的成交量按价位堆在右侧，并标出成交最密的位置和价值区。</p>
+        </article>
+        <article class="card">
+          <div class="ico">分</div>
+          <h3 data-t="c6.t">分化热力</h3>
+          <p data-t="c6.p">主图上每根看得见的 K 线都按价位向右延伸，直到后面第一根碰到这个价位。颜色和热力图一样，越暖累计成交越多。</p>
+        </article>
+      </div>
+      <div class="visuals">
+        <div class="visual">
+          <div class="bars" id="heat-bars"></div>
+          <h3 data-t="v1.t">热力</h3>
+          <p data-t="v1.p">同一段行情里，哪些价位成交更厚。</p>
+        </div>
+        <div class="visual">
+          <div class="beams" id="beams"></div>
+          <h3 data-t="v2.t">K 线细分</h3>
+          <p data-t="v2.p">每根 K 线把成交过的价位留在后面，颜色跟着累计成交变暖。</p>
+        </div>
+        <div class="visual">
+          <div class="candle-row">
+            <b class="up" style="height:46%"></b>
+            <b class="down" style="height:62%"></b>
+            <b class="up gold" style="height:88%"></b>
+            <b class="up" style="height:40%"></b>
+            <b class="down gold" style="height:74%"></b>
+            <b class="down" style="height:34%"></b>
+            <b class="up" style="height:58%"></b>
+          </div>
+          <h3 data-t="v3.t">异常筛选</h3>
+          <p data-t="v3.p">成交异常和振幅异常的 K 线会被高亮显示。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="member">
+      <div class="block">
+        <div class="kicker">Member</div>
+        <h2 data-t="mem.title">这些功能现在都开放</h2>
+        <p data-t="mem.lead">热力图、分化热力和最多 10 条 DIY 均线，每个账号都能用。异常 K 线筛选需要会员。</p>
+      </div>
+      <div class="split">
+        <div class="pane">
+          <h3 data-t="free.t">免费用户</h3>
+          <ul>
+            <li data-t="free.1">K 线、周期、自选、价位线</li>
+            <li data-t="free.2">最多 10 条 DIY 均线，周期、量权和时权自己调</li>
+            <li data-t="free.3">成交量热力图和分化热力</li>
+          </ul>
+        </div>
+        <div class="pane member">
+          <h3 data-t="paid.t">会员用户</h3>
+          <ul>
+            <li data-t="paid.1">会员专属功能还在定</li>
+            <li data-t="paid.2">异常 K 线筛选和更细周期</li>
+            <li data-t="paid.3">订阅记录会保留</li>
+            <li data-t="paid.4">定好之后再单独打开</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <div class="kicker">Start</div>
+        <h2 data-t="flow.title">只需四步打造你的专属界面</h2>
+      </div>
+      <div class="flow">
+        <div class="step"><div class="n">1</div><h3 data-t="s1.t">注册</h3><p data-t="s1.p">邮箱或 Google，快速注册。</p></div>
+        <div class="step"><div class="n">2</div><h3 data-t="s2.t">选择你关注的美股或者加密货币品种</h3><p data-t="s2.p">开启默认指标，获得 DIY 的灵感。</p></div>
+        <div class="step"><div class="n">3</div><h3 data-t="s3.t">会员</h3><p data-t="s3.p">开通会员后可以使用异常 K 线筛选。</p></div>
+        <div class="step"><div class="n">4</div><h3 data-t="s4.t">DIY指标</h3><p data-t="s4.p">热力、分化和最多 10 条 DIY 均线，现在每个账号都能用。</p></div>
+      </div>
+    </section>
+
+    <section class="final">
+      <h2 data-t="end.title">从一张干净的图开始</h2>
+      <p data-t="end.lead"></p>
+      <a class="btn gold" href="/app" data-t="nav.enter">进入工作台</a>
+    </section>
+
+    <footer>
+      <span data-t="foot.1">© FirstMap · U 本位量价</span>
+      <span data-t="foot.2">行情来自币安 U 本位合约</span>
+      <span data-t="foot.3">用来查看价格与成交量的变化</span>
+    </footer>
+  </div>
+  <script>
+    (() => {
+      const copy = {
+        zh: {
+          "logo.sub": "U 本位量价",
+          "nav.features": "功能",
+          "nav.member": "会员",
+          "nav.login": "登录",
+          "nav.enter": "进入工作台",
+          "hero.eye": "量价交易者更简单的图表",
+          "hero.a": "构建个性化的指标",
+          "hero.b": "更简洁的量价分析",
+          "hero.lead": "FirstMap 旨在通过 K 线、成交量等一手信息，构建高维度的指标。无论是均线系统、成交量分布，还是价格行为，你都可以自己 DIY。寻找当前行情的蛛丝马迹。",
+          "hero.more": "功能说明",
+          "hero.note": "邮箱或 Google 登录。热力和分化现在都能用。异常筛选需要会员。",
+          "chip.heat": "右侧是这段可见区间的成交量",
+          "chip.gold": "金色描边是更醒目的 K 线",
+          "feat.title": "不再迷信 MACD、KDJ 等二手指标，量价才是行情的本质",
+          "feat.lead": "传统的副图指标和均线，要么落后，要么失真，要么和所有人共振。在 FirstMap 中你可以微调参数找到有效支撑的均线，也可以寻找你想要的关键 K 线。",
+          "c1.t": "K 线和成交量",
+          "c1.p": "主图默认只有 K 线和成交量，页面更流畅、更简洁。",
+          "c2.t": "自选和报价",
+          "c2.p": "你可以把常看的品种留在右侧自选。还可以查看其他品种的迷你走势。",
+          "c3.t": "DIY 均线",
+          "c3.p": "每根均线都有三个维度调节：周期、成交量权重、时间权重。",
+          "c4.t": "价位线",
+          "c4.p": "在主图上点一条水平线，标出自己要盯的价格。拖动可以改，截图时也会留在图上。",
+          "c5.t": "VP热力图",
+          "c5.p": "把当前可见 K 线的成交量按价位堆在右侧，并标出成交最密的位置和价值区。",
+          "c6.t": "分化热力",
+          "c6.p": "主图上每根看得见的 K 线都按价位向右延伸，直到后面第一根碰到这个价位。颜色和热力图一样，越暖累计成交越多。",
+          "badge": "会员",
+          "v1.t": "热力",
+          "v1.p": "同一段行情里，哪些价位成交更厚。",
+          "v2.t": "K 线细分",
+          "v2.p": "每根 K 线把成交过的价位留在后面，颜色跟着累计成交变暖。",
+          "v3.t": "异常筛选",
+          "v3.p": "成交异常和振幅异常的K 线会被高亮显示。",
+          "mem.title": "这些功能现在都开放",
+          "mem.lead": "热力图、分化热力和最多 10 条 DIY 均线，每个账号都能用。异常 K 线筛选需要会员。",
+          "free.t": "免费用户",
+          "free.1": "K 线、周期、自选、价位线",
+          "free.2": "最多 10 条 DIY 均线，周期、量权和时权自己调",
+          "free.3": "成交量热力图和分化热力",
+          "paid.t": "会员用户",
+          "paid.1": "会员专属功能还在定",
+          "paid.2": "异常 K 线筛选和更细周期",
+          "paid.3": "订阅记录会保留",
+          "paid.4": "定好之后再单独打开",
+          "flow.title": "只需四步打造你的专属界面",
+          "s1.t": "注册",
+          "s1.p": "邮箱或 Google，快速注册。",
+          "s2.t": "选择你关注的美股或者加密货币品种",
+          "s2.p": "开启默认指标，获得 DIY 的灵感。",
+          "s3.t": "会员",
+          "s3.p": "开通会员后可以使用异常 K 线筛选。",
+          "s4.t": "DIY指标",
+          "s4.p": "热力、分化和最多 10 条 DIY 均线，现在每个账号都能用。",
+          "end.title": "从一张干净的图开始",
+          "end.lead": "",
+          "foot.1": "© FirstMap · U 本位量价",
+          "foot.2": "行情来自币安 U 本位合约",
+          "foot.3": "用来查看价格与成交量的变化",
+          "lang": "EN",
+          "doc": "FirstMap · U本位量价"
+        },
+        en: {
+          "logo.sub": "USDT-M price and volume",
+          "nav.features": "Features",
+          "nav.member": "Member",
+          "nav.login": "Sign in",
+          "nav.enter": "Open the chart",
+          "hero.eye": "A simpler chart for people who trade price and volume",
+          "hero.a": "Build indicators that are yours",
+          "hero.b": "A cleaner reading of price and volume",
+          "hero.lead": "FirstMap builds higher-dimension indicators from first-hand information such as candles and volume. Moving averages, volume distribution, and price action are yours to DIY, so you can look for clues in the current market.",
+          "hero.more": "How it works",
+          "hero.note": "Email or Google. Heat and split heat are open. Unusual candles need a membership.",
+          "chip.heat": "The right side is volume across this view",
+          "chip.gold": "Gold outlines mark the standout candles",
+          "feat.title": "Stop trusting second-hand indicators such as MACD and KDJ. Price and volume are the market itself.",
+          "feat.lead": "Ordinary oscillator panes and moving averages are late, distorted, or the same signal everyone else is watching. In FirstMap you can tune an average until it holds, and look for the candles that matter.",
+          "c1.t": "Candles and volume",
+          "c1.p": "The main chart starts with candles and volume, so the page stays clear.",
+          "c2.t": "Watchlist",
+          "c2.p": "Keep the markets you follow on the side, and glance at a sparkline for the others.",
+          "c3.t": "DIY average",
+          "c3.p": "Each average has three settings: period, volume weight, and time weight.",
+          "c4.t": "Price lines",
+          "c4.p": "Click the chart to mark a price you care about. Drag it to adjust. It stays in the screenshot.",
+          "c5.t": "VP heatmap",
+          "c5.p": "Volume from the visible candles is stacked by price on the right, with the busiest price and the value area marked.",
+          "c6.t": "Split heat",
+          "c6.p": "Every visible candle leaves its prices running right until a later candle touches them. Colors match the heatmap, with finer steps. Warmer means more accumulated volume.",
+          "badge": "Member",
+          "v1.t": "Heat",
+          "v1.p": "Which prices traded more heavily in this stretch.",
+          "v2.t": "Inside the candle",
+          "v2.p": "Each candle leaves the prices it traded, and the color warms as volume accumulates.",
+          "v3.t": "Unusual filter",
+          "v3.p": "Candles with unusual volume and an unusual range are highlighted.",
+          "mem.title": "Every current tool is open",
+          "mem.lead": "The heatmap, split heat, and up to 10 DIY averages work on every account. Unusual candles need a membership.",
+          "free.t": "Free",
+          "free.1": "Candles, intervals, watchlist, and price lines",
+          "free.2": "Up to 10 DIY averages, with period, volume weight, and time weight",
+          "free.3": "Volume heatmap and split heat",
+          "paid.t": "Member",
+          "paid.1": "Member-only tools are still being decided",
+          "paid.2": "Unusual candles and a finer interval",
+          "paid.3": "Existing subscriptions stay on record",
+          "paid.4": "New member tools will be switched on later",
+          "flow.title": "Four steps to your own workspace",
+          "s1.t": "Register",
+          "s1.p": "Email or Google. It is quick.",
+          "s2.t": "Pick the markets you follow",
+          "s2.p": "Turn on the default indicators and see what you want to build.",
+          "s3.t": "Member",
+          "s3.p": "A membership turns on unusual-candle filtering.",
+          "s4.t": "DIY your indicators",
+          "s4.p": "Heat, split heat, and up to 10 DIY averages are open to every account.",
+          "end.title": "Start with a clean chart",
+          "end.lead": "",
+          "foot.1": "© FirstMap · USDT-M price and volume",
+          "foot.2": "Quotes from Binance USDT-M futures",
+          "foot.3": "For viewing how price and volume change",
+          "lang": "中文",
+          "doc": "FirstMap · USDT-M"
+        }
+      };
+      const KEY = "firstmap_lang";
+      let lang = localStorage.getItem(KEY) === "en" ? "en" : "zh";
+      function apply() {
+        document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+        document.title = copy[lang].doc;
+        document.querySelectorAll("[data-t]").forEach((el) => {
+          const text = copy[lang][el.getAttribute("data-t")];
+          if (typeof text === "string") el.textContent = text;
+        });
+        document.getElementById("lang").textContent = copy[lang].lang;
+      }
+      document.getElementById("lang").addEventListener("click", () => {
+        lang = lang === "zh" ? "en" : "zh";
+        localStorage.setItem(KEY, lang);
+        apply();
+      });
+      apply();
+
+      const heat = document.getElementById("heat-bars");
+      for (let i = 0; i < 18; i += 1) {
+        const t = Math.pow(Math.sin((i / 17) * Math.PI), 1.4);
+        const bar = document.createElement("i");
+        bar.style.height = `${18 + t * 82}%`;
+        bar.style.opacity = String(0.35 + t * 0.65);
+        heat.appendChild(bar);
+      }
+      const beams = document.getElementById("beams");
+      [0.9, 0.72, 0.55, 0.4, 0.28].forEach((width, index) => {
+        const beam = document.createElement("i");
+        beam.style.width = `${width * 100}%`;
+        beam.style.opacity = String(0.45 + index * 0.08);
+        beam.style.background = index % 2 ? "#ef5350" : "#26a69a";
+        beams.appendChild(beam);
+      });
+
+      const canvas = document.getElementById("demo");
+      const ctx = canvas.getContext("2d");
+      const UP = "#26a69a";
+      const DOWN = "#ef5350";
+      const N = 72;
+      let bars = [];
+      let price = 84200;
+      function pushBar() {
+        const drift = Math.sin(bars.length / 11) * 80;
+        const open = price;
+        const close = open + drift + (Math.random() - 0.48) * 220;
+        const high = Math.max(open, close) + Math.random() * 90;
+        const low = Math.min(open, close) - Math.random() * 90;
+        const big = Math.random() < 0.08;
+        const volume = (0.35 + Math.random()) * (big ? 2.6 : 1);
+        price = close;
+        return { o: open, c: close, h: high, l: low, v: volume, big };
+      }
+      for (let i = 0; i < N; i += 1) bars.push(pushBar());
+      let last = 0;
+      function frame(now) {
+        if (!last) last = now;
+        if (now - last > 1100) {
+          last = now;
+          bars.push(pushBar());
+          bars.shift();
+        }
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const width = canvas.clientWidth;
+        const height = canvas.clientHeight;
+        if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
+          canvas.width = Math.floor(width * dpr);
+          canvas.height = Math.floor(height * dpr);
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        const heatW = Math.max(72, width * 0.2);
+        const padL = 8;
+        const padR = 58;
+        const plotW = width - heatW - padL - padR;
+        const priceH = height * 0.72;
+        const volTop = priceH + 8;
+        const volH = height - volTop - 8;
+        let lo = Infinity;
+        let hi = -Infinity;
+        let vmax = 0;
+        bars.forEach((bar) => {
+          lo = Math.min(lo, bar.l);
+          hi = Math.max(hi, bar.h);
+          vmax = Math.max(vmax, bar.v);
+        });
+        const pad = (hi - lo) * 0.08;
+        lo -= pad;
+        hi += pad;
+        const yOf = (value) => 8 + ((hi - value) / (hi - lo)) * (priceH - 16);
+        const step = plotW / N;
+        const bodyW = Math.max(2, step * 0.62);
+        ctx.strokeStyle = "rgba(255,255,255,0.05)";
+        for (let i = 1; i < 5; i += 1) {
+          const y = 8 + ((priceH - 16) * i) / 5;
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(padL + plotW, y);
+          ctx.stroke();
+        }
+        const bins = 26;
+        const counts = new Array(bins).fill(0);
+        bars.forEach((bar) => {
+          const top = Math.max(0, Math.floor(((hi - bar.h) / (hi - lo)) * bins));
+          const bot = Math.min(bins - 1, Math.floor(((hi - bar.l) / (hi - lo)) * bins));
+          for (let k = top; k <= bot; k += 1) counts[k] += bar.v / (bot - top + 1);
+        });
+        const maxCount = Math.max(...counts, 1);
+        let poc = 0;
+        counts.forEach((count, index) => {
+          if (count > counts[poc]) poc = index;
+        });
+        const hx = padL + plotW + padR - 6;
+        const band = (priceH - 16) / bins;
+        counts.forEach((count, index) => {
+          const t = count / maxCount;
+          ctx.fillStyle = `rgba(${Math.round(38 + t * 180)}, ${Math.round(166 - t * 20)}, ${Math.round(154 - t * 40)}, ${0.18 + t * 0.72})`;
+          ctx.fillRect(hx, 8 + index * band, (heatW - 16) * (0.18 + t * 0.82), Math.max(1, band - 1));
+        });
+        const pocY = 8 + (poc + 0.5) * band;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = "rgba(245,200,75,0.75)";
+        ctx.beginPath();
+        ctx.moveTo(padL, pocY);
+        ctx.lineTo(width - 8, pocY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const pocPrice = hi - ((poc + 0.5) / bins) * (hi - lo);
+        document.getElementById("demo-poc").textContent = pocPrice.toLocaleString("en-US", { maximumFractionDigits: 0 });
+        ctx.strokeStyle = "rgba(100,181,246,0.8)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        bars.forEach((bar, index) => {
+          const start = Math.max(0, index - 8);
+          let sum = 0;
+          for (let k = start; k <= index; k += 1) sum += bars[k].c;
+          const avg = sum / (index - start + 1);
+          const x = padL + index * step + step / 2;
+          if (index === 0) ctx.moveTo(x, yOf(avg));
+          else ctx.lineTo(x, yOf(avg));
+        });
+        ctx.stroke();
+        bars.forEach((bar, index) => {
+          const x = padL + index * step + step / 2;
+          const up = bar.c >= bar.o;
+          ctx.strokeStyle = ctx.fillStyle = up ? UP : DOWN;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x, yOf(bar.h));
+          ctx.lineTo(x, yOf(bar.l));
+          ctx.stroke();
+          const top = yOf(Math.max(bar.o, bar.c));
+          const h = Math.max(1, Math.abs(yOf(bar.o) - yOf(bar.c)));
+          ctx.fillRect(x - bodyW / 2, top, bodyW, h);
+          if (bar.big) {
+            ctx.strokeStyle = "#f5c84b";
+            ctx.lineWidth = 1.4;
+            ctx.strokeRect(x - bodyW / 2 - 2, top - 2, bodyW + 4, h + 4);
+          }
+          const vh = (bar.v / vmax) * volH;
+          ctx.globalAlpha = 0.8;
+          ctx.fillStyle = up ? UP : DOWN;
+          ctx.fillRect(x - bodyW / 2, volTop + volH - vh, bodyW, vh);
+          ctx.globalAlpha = 1;
+        });
+        const lastBar = bars[bars.length - 1];
+        const ly = yOf(lastBar.c);
+        ctx.fillStyle = lastBar.c >= lastBar.o ? UP : DOWN;
+        ctx.fillRect(padL + plotW + 2, ly - 9, padR - 12, 18);
+        ctx.fillStyle = "#fff";
+        ctx.font = "600 11px Segoe UI, sans-serif";
+        ctx.textBaseline = "middle";
+        ctx.fillText(lastBar.c.toFixed(0), padL + plotW + 6, ly);
+        const label = document.getElementById("demo-price");
+        label.textContent = lastBar.c.toLocaleString("en-US", { maximumFractionDigits: 0 });
+        label.style.color = lastBar.c >= lastBar.o ? UP : DOWN;
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FirstMap 用户</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <style>
+    :root { --bg:#10141c; --fg:#e8edf4; --muted:#8b97a8; --line:#2a3545; --gold:#d4a017; --up:#26a69a; --down:#ef5350; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 "Segoe UI", "Microsoft YaHei UI", sans-serif; }
+    main { width: min(1100px, calc(100% - 32px)); margin: 28px auto 48px; }
+    header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+    a { color: var(--gold); }
+    h1 { margin: 0; font-size: 22px; }
+    p.note { color: var(--muted); margin: 0 0 16px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    th { color: var(--muted); font-weight: 500; font-size: 12px; }
+    button, input { font: inherit; }
+    button { background: #1e2736; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+    input { background: #121826; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; width: 140px; }
+    .ok { color: var(--up); }
+    .no { color: var(--muted); }
+    .err { color: var(--down); min-height: 1.2em; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>用户管理</h1>
+      <a href="/app">返回图表</a>
+    </header>
+    <p class="note">热力图、分化热力和最多 10 条 DIY 均线，目前每个登录账号都能用。异常 K 线筛选需要会员。用户也可以在账户页用 Stripe 订阅。这里仍可手动开通，或给收不到信的人改密码。删除账号不会取消 Stripe 里的扣款，那要在 Stripe 后台处理。</p>
+    <p class="err" id="err"></p>
+    <table>
+      <thead>
+        <tr>
+          <th>邮箱</th>
+          <th>注册时间</th>
+          <th>会员到期</th>
+          <th>订阅</th>
+          <th>身份</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </main>
+  <script>
+    const err = document.getElementById("err");
+    const rows = document.getElementById("rows");
+    function day(value) {
+      return value ? value.slice(0, 16).replace("T", " ") : "—";
+    }
+    async function api(url, body) {
+      const res = await fetch(url, {
+        method: body ? "POST" : "GET",
+        headers: body ? { "Content-Type": "application/json" } : {},
+        body: body ? JSON.stringify(body) : undefined
+      });
+      if (res.status === 401) {
+        location.href = "/login";
+        return null;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.error) throw new Error(data.error || "请求失败");
+      return data;
+    }
+    async function load() {
+      err.textContent = "";
+      const data = await api("/api/admin/users");
+      rows.innerHTML = "";
+      for (const user of data.users || []) {
+        const tr = document.createElement("tr");
+        const identity = user.admin ? "管理员" : "用户";
+        const member = user.member ? "可用" : "未开通";
+        const sub = user.subscription_status || (user.subscribed ? "已记录" : "—");
+        tr.innerHTML = `
+          <td></td>
+          <td>${day(user.created_at)}</td>
+          <td class="${user.member ? "ok" : "no"}">${user.admin ? "管理员长期可用" : day(user.member_until)} · ${member}</td>
+          <td>${sub}</td>
+          <td>${identity}</td>
+          <td></td>`;
+        tr.firstElementChild.textContent = user.email;
+        const cell = tr.lastElementChild;
+        const actions = document.createElement("div");
+        actions.className = "actions";
+        const grant = (days, label) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = label;
+          button.addEventListener("click", () => run(() => api("/api/admin/member", { email: user.email, days })));
+          actions.appendChild(button);
+        };
+        grant(30, "开通 30 天");
+        grant(365, "开通 365 天");
+        grant(0, "取消会员");
+        const password = document.createElement("input");
+        password.type = "password";
+        password.placeholder = "新密码";
+        password.autocomplete = "new-password";
+        const save = document.createElement("button");
+        save.type = "button";
+        save.textContent = "改密码";
+        save.addEventListener("click", () => {
+          if (password.value.length < 8) {
+            err.textContent = "密码至少 8 位";
+            return;
+          }
+          run(() => api("/api/admin/password", { email: user.email, password: password.value }).then(() => {
+            password.value = "";
+          }));
+        });
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "删除账号";
+        remove.addEventListener("click", () => {
+          const typed = window.prompt(`删除 ${user.email} ？此操作不能恢复。请输入邮箱确认。`, "");
+          if (typed === null) return;
+          if (typed.trim().toLowerCase() !== user.email) {
+            err.textContent = "邮箱没对上，没有删除";
+            return;
+          }
+          run(() => api("/api/admin/delete", { email: user.email }));
+        });
+        actions.append(password, save, remove);
+        cell.appendChild(actions);
+        rows.appendChild(tr);
+      }
+    }
+    async function run(work) {
+      try {
+        await work();
+        await load();
+      } catch (error) {
+        err.textContent = error.message;
+      }
+    }
+    load().catch((error) => { err.textContent = error.message; });
+  </script>
+</body>
+</html>

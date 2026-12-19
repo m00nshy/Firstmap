@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FirstMap</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg: #0b0f16;
+      --card: rgba(18, 24, 38, 0.82);
+      --fg: #e8edf4;
+      --muted: #8b97a8;
+      --line: rgba(255, 255, 255, 0.08);
+      --gold: #f5c84b;
+      --up: #26a69a;
+      --down: #ef5350;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--fg);
+      font: 15px/1.45 "Segoe UI", "Microsoft YaHei UI", sans-serif; }
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      overflow: auto;
+      background:
+        radial-gradient(900px 480px at 12% 18%, rgba(245, 200, 75, 0.16), transparent 60%),
+        radial-gradient(700px 420px at 88% 80%, rgba(38, 166, 154, 0.14), transparent 62%),
+        radial-gradient(600px 360px at 70% 10%, rgba(239, 83, 80, 0.1), transparent 60%),
+        var(--bg);
+    }
+    .grid {
+      position: fixed;
+      inset: -20%;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px);
+      background-size: 72px 72px;
+      pointer-events: none;
+    }
+    .stage {
+      position: relative;
+      z-index: 1;
+      width: min(1080px, calc(100% - 48px));
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 48px;
+      align-items: center;
+    }
+    .hero h1 { margin: 0 0 12px; font-size: 40px; line-height: 1.2; letter-spacing: 0.01em; }
+    .hero p.lead { margin: 0 0 22px; color: var(--muted); font-size: 16px; }
+    .features { display: grid; gap: 10px; }
+    .feature {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(16, 20, 28, 0.45);
+    }
+    .feature b { display: block; font-size: 14px; }
+    .feature span { color: var(--muted); font-size: 13px; }
+    .dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--gold); flex: none; }
+    .candles { display: flex; align-items: flex-end; gap: 8px; height: 72px; margin-top: 22px; }
+    .candles i {
+      width: 10px;
+      border-radius: 2px;
+      display: block;
+    }
+    .candles i.up { background: var(--up); }
+    .candles i.down { background: var(--down); }
+    .stage { padding: 28px 0; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 28px 26px 22px;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(16px);
+      max-height: calc(100vh - 36px);
+      overflow: auto;
+    }
+    .brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    .logo {
+      width: 42px; height: 42px; display: block; flex: none;
+    }
+    .brand strong { margin-left: 10px; font-size: 18px; }
+    .brand .left { display: flex; align-items: center; }
+    #lang { background: transparent; color: var(--muted); border: 1px solid var(--line);
+      border-radius: 8px; padding: 4px 8px; cursor: pointer; }
+    h2 { margin: 0 0 6px; font-size: 22px; }
+    .sub { margin: 0 0 18px; color: var(--muted); font-size: 13px; min-height: 1.3em; }
+    label { display: block; margin: 12px 0 6px; color: var(--muted); font-size: 12px; }
+    .field { position: relative; }
+    input {
+      width: 100%; background: #101722; color: var(--fg); border: 1px solid #2a3545;
+      border-radius: 10px; padding: 12px 42px 12px 12px; font: inherit;
+      font-size: 16px;
+    }
+    input:focus { outline: none; border-color: #8a6a12; }
+    .eye {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      background: transparent; border: 0; color: var(--muted); cursor: pointer; padding: 4px 6px;
+    }
+    .code-row { display: flex; gap: 8px; }
+    .code-row input { flex: 1; padding-right: 12px; }
+    .code-btn {
+      flex: none; min-width: 112px; border: 1px solid #8a6a12; background: #1b2230;
+      color: var(--gold); border-radius: 10px; padding: 0 12px; cursor: pointer; font: inherit;
+    }
+    .code-btn:disabled { opacity: 0.55; cursor: default; }
+    [hidden] { display: none !important; }
+    .row { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+    button.link { background: none; border: 0; color: var(--gold); cursor: pointer; padding: 0; font: inherit; }
+    .submit {
+      width: 100%; margin-top: 16px; border: 0; border-radius: 10px; padding: 12px;
+      font: inherit; font-weight: 700; cursor: pointer; color: #10141c;
+      background: linear-gradient(135deg, #f5c84b, #d4a017);
+    }
+    .submit:disabled { opacity: 0.6; cursor: wait; }
+    .err { min-height: 1.3em; margin: 10px 0 0; color: var(--down); font-size: 13px; }
+    .err.ok { color: var(--up); }
+    .switch { margin-top: 14px; color: var(--muted); font-size: 13px; text-align: center; }
+    .or {
+      display: flex; align-items: center; gap: 10px;
+      margin: 16px 0 12px; color: var(--muted); font-size: 12px;
+    }
+    .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+    #google-slot { display: flex; justify-content: center; min-height: 40px; }
+    .shake { animation: shake 0.4s linear; }
+    @keyframes shake {
+      20% { transform: translateX(-6px); } 40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); } 80% { transform: translateX(4px); }
+    }
+    @media (max-width: 900px) {
+      .stage { grid-template-columns: 1fr; width: min(440px, calc(100% - 28px)); padding: 16px 0 40px; }
+      .hero { display: none; }
+      .card { max-height: none; overflow: visible; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .shake { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="grid"></div>
+  <main class="stage">
+    <section class="hero">
+      <h1 id="hero-title">少放指标，只看量价</h1>
+      <p class="lead" id="hero-lead">给量价爱好者用的一张图：K 线、成交量、自己配的均线，再加上热力。</p>
+      <div class="features" id="features"></div>
+      <div class="candles" aria-hidden="true">
+        <i class="up" style="height:28px"></i>
+        <i class="down" style="height:46px"></i>
+        <i class="up" style="height:34px"></i>
+        <i class="up" style="height:58px"></i>
+        <i class="down" style="height:22px"></i>
+        <i class="down" style="height:40px"></i>
+        <i class="up" style="height:50px"></i>
+      </div>
+    </section>
+    <section class="card" id="card">
+      <div class="brand">
+        <div class="left"><img class="logo" src="/favicon.svg" alt="" /><strong>FirstMap</strong></div>
+        <button id="lang" type="button">EN</button>
+      </div>
+      <h2 id="card-title">登录</h2>
+      <p class="sub" id="card-sub">使用邮箱和密码进入</p>
+      <form id="form" method="post" action="/api/login" novalidate autocomplete="on">
+        <div id="email-block">
+          <label id="email-label" for="email">邮箱</label>
+          <input id="email" name="email" type="email" autocomplete="username" required />
+        </div>
+        <div id="code-block" hidden>
+          <label id="code-label" for="code">验证码</label>
+          <div class="code-row">
+            <input id="code" name="code" inputmode="numeric" autocomplete="off" maxlength="6" disabled />
+            <button class="code-btn" id="send-code" type="button">发送验证码</button>
+          </div>
+        </div>
+        <div id="pass-block">
+          <label id="pass-label" for="password">密码</label>
+          <div class="field">
+            <input id="password" name="password" type="password" autocomplete="current-password" required />
+            <button class="eye" id="eye" type="button" tabindex="-1" aria-label="show">显示</button>
+          </div>
+        </div>
+        <div id="confirm-block" hidden>
+          <label id="confirm-label" for="confirm">确认密码</label>
+          <div class="field">
+            <input id="confirm" name="confirm" type="password" autocomplete="off" disabled />
+            <button class="eye" id="eye2" type="button" tabindex="-1">显示</button>
+          </div>
+        </div>
+        <div class="row">
+          <button class="link" id="forgot" type="button">忘记密码</button>
+        </div>
+        <button class="submit" id="submit" type="submit">登录</button>
+        <p class="err" id="err"></p>
+        <div class="switch"><span id="switch-hint">还没有账号？</span> <button class="link" id="toggle" type="button">注册</button></div>
+        <div id="google-wrap" hidden>
+          <div class="or"><span id="or-label">或</span></div>
+          <div id="google-slot"></div>
+        </div>
+      </form>
+    </section>
+  </main>
+  <script>
+    const KEY = "firstmap_lang";
+    const copy = {
+      zh: {
+        title: "少放指标，只看量价",
+        lead: "给量价爱好者用的一张图：K 线、成交量、自己配的均线，再加上热力。",
+        features: [
+          ["一张主图", "K 线和成交量就够，不堆副图和指标"],
+          ["自己的均线", "周期、量权、时权，最多 6 根"],
+          ["热力", "价位上的成交厚薄、分化和异常 K 线"]
+        ],
+        login: "登录",
+        register: "注册",
+        loginSub: "使用邮箱和密码进入",
+        registerSub: "验证码会发到这个邮箱，10 分钟内有效",
+        forgotSub: "如果这个邮箱已注册，会按配置发重置信",
+        resetSub: "设置一个新密码",
+        email: "邮箱",
+        password: "密码",
+        newPassword: "新密码",
+        confirm: "确认密码",
+        code: "验证码",
+        sendCode: "发送验证码",
+        wait: "{n} 秒",
+        submitLogin: "登录",
+        submitRegister: "创建账号",
+        submitForgot: "发送",
+        submitReset: "保存新密码",
+        noAccount: "还没有账号？",
+        hasAccount: "已经有账号？",
+        toRegister: "注册",
+        toLogin: "去登录",
+        forgot: "忘记密码",
+        back: "返回登录",
+        show: "显示",
+        hide: "隐藏",
+        lang: "EN",
+        sent: "如果这个邮箱已注册，我们会发送重置链接。还没配置发信时，请让管理员在用户管理里改密码。",
+        resetOk: "密码已更新，请登录",
+        bad_login: "邮箱或密码不对",
+        bad_email: "邮箱格式不对",
+        weak_password: "密码至少 8 位",
+        mismatch: "两次输入的密码不一致",
+        bad_code: "验证码不对或已过期",
+        cooldown: "请稍后再获取验证码",
+        mail_off: "发信还没配置，暂时无法发送验证码",
+        mail_fail: "验证码发送失败，请稍后再试",
+        codeSent: "验证码已发送，请到邮箱查收",
+        taken: "这个邮箱已经注册，直接登录",
+        rate: "试得太频繁，等十分钟再试",
+        missing: "请填写邮箱和密码",
+        bad_reset: "链接无效或已过期",
+        network: "网络出错，请再试一次",
+        or: "或",
+        google_off: "Google 登录还没配置",
+        bad_google: "Google 登录没有通过"
+      },
+      en: {
+        title: "Price and volume, without the clutter",
+        lead: "One chart for people who read volume: candles, volume, your own averages, and a heatmap.",
+        features: [
+          ["One chart", "Candles and volume. No stack of indicators"],
+          ["Your averages", "Period, volume weight, and time weight"],
+          ["Heat", "Where volume sat, plus split heat and standout candles"]
+        ],
+        login: "Sign in",
+        register: "Create account",
+        loginSub: "Use your email and password",
+        registerSub: "A 6-digit code will be sent to this email",
+        forgotSub: "If this email exists, a reset link can be sent",
+        resetSub: "Choose a new password",
+        email: "Email",
+        password: "Password",
+        newPassword: "New password",
+        confirm: "Confirm password",
+        code: "Code",
+        sendCode: "Send code",
+        wait: "{n}s",
+        submitLogin: "Sign in",
+        submitRegister: "Create account",
+        submitForgot: "Send",
+        submitReset: "Save password",
+        noAccount: "No account yet?",
+        hasAccount: "Already registered?",
+        toRegister: "Register",
+        toLogin: "Sign in",
+        forgot: "Forgot password",
+        back: "Back to sign in",
+        show: "Show",
+        hide: "Hide",
+        lang: "中文",
+        sent: "If this email is registered, we will send a reset link. Until mail is configured, ask an admin to set a new password.",
+        resetOk: "Password updated. Sign in.",
+        bad_login: "Email or password is wrong",
+        bad_email: "That email does not look valid",
+        weak_password: "Use at least 8 characters",
+        mismatch: "The two passwords do not match",
+        bad_code: "That code is wrong or expired",
+        cooldown: "Wait a moment before requesting another code",
+        mail_off: "Mail is not configured, so a code cannot be sent",
+        mail_fail: "The code could not be sent. Try again.",
+        codeSent: "Code sent. Check your inbox.",
+        taken: "That email is already registered",
+        rate: "Too many tries. Wait ten minutes.",
+        missing: "Enter an email and a password",
+        bad_reset: "This link is invalid or expired",
+        network: "Network error. Try again.",
+        or: "or",
+        google_off: "Google sign-in is not configured",
+        bad_google: "Google sign-in was not accepted"
+      }
+    };
+    let lang = localStorage.getItem(KEY) === "en" ? "en" : "zh";
+    let mode = new URLSearchParams(location.search).get("token") || location.pathname === "/reset" ? "reset" : "login";
+    let codeWait = 0;
+    let codeTimer = 0;
+    let googleClient = "";
+    const token = new URLSearchParams(location.search).get("token") || "";
+    const $ = (id) => document.getElementById(id);
+    const t = (key) => copy[lang][key];
+
+    function paint() {
+      document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+      $("hero-title").textContent = t("title");
+      $("hero-lead").textContent = t("lead");
+      if ($("features").dataset.lang !== lang) {
+        $("features").dataset.lang = lang;
+        $("features").innerHTML = t("features").map(([name, desc]) =>
+          `<div class="feature"><i class="dot"></i><div><b>${name}</b><span>${desc}</span></div></div>`
+        ).join("");
+      }
+      $("lang").textContent = t("lang");
+      const titles = { login: "login", register: "register", forgot: "forgot", reset: "reset" };
+      $("card-title").textContent = mode === "register" ? t("register") : mode === "forgot" ? t("forgot") : mode === "reset" ? t("newPassword") : t("login");
+      $("card-sub").textContent = t(mode === "register" ? "registerSub" : mode === "forgot" ? "forgotSub" : mode === "reset" ? "resetSub" : "loginSub");
+      $("email-label").textContent = t("email");
+      $("pass-label").textContent = mode === "reset" || mode === "register" ? t("newPassword") : t("password");
+      const passAuto = mode === "login" ? "current-password" : "new-password";
+      if ($("password").getAttribute("autocomplete") !== passAuto) $("password").setAttribute("autocomplete", passAuto);
+      $("pass-block").hidden = mode === "forgot";
+      $("password").disabled = mode === "forgot";
+      $("password").required = mode !== "forgot";
+      $("email").required = mode !== "reset";
+      $("email").disabled = mode === "reset";
+      $("email-block").hidden = mode === "reset";
+      const needCode = mode === "register";
+      $("code-block").hidden = !needCode;
+      $("code").disabled = !needCode;
+      $("code").required = needCode;
+      $("code").setAttribute("autocomplete", needCode ? "one-time-code" : "off");
+      $("code-label").textContent = t("code");
+      const needConfirm = mode === "register" || mode === "reset";
+      $("confirm-block").hidden = !needConfirm;
+      $("confirm").disabled = !needConfirm;
+      $("confirm").required = needConfirm;
+      $("confirm").type = needConfirm ? "password" : "text";
+      $("confirm").setAttribute("autocomplete", needConfirm ? "new-password" : "off");
+      $("confirm-label").textContent = t("confirm");
+      const send = $("send-code");
+      send.disabled = codeWait > 0;
+      send.textContent = codeWait > 0 ? t("wait").replace("{n}", String(codeWait)) : t("sendCode");
+      $("forgot").textContent = mode === "forgot" ? t("back") : t("forgot");
+      $("forgot").parentElement.hidden = mode !== "login" && mode !== "forgot";
+      const submitKey = { login: "submitLogin", register: "submitRegister", forgot: "submitForgot", reset: "submitReset" };
+      $("submit").textContent = t(submitKey[mode]);
+      $("switch-hint").textContent = mode === "register" ? t("hasAccount") : t("noAccount");
+      $("toggle").textContent = mode === "register" ? t("toLogin") : t("toRegister");
+      $("switch-hint").parentElement.hidden = mode === "forgot" || mode === "reset";
+      $("or-label").textContent = t("or");
+      $("google-wrap").hidden = !googleClient || (mode !== "login" && mode !== "register");
+      $("eye").textContent = $("password").type === "password" ? t("show") : t("hide");
+      $("eye2").textContent = $("confirm").type === "password" ? t("show") : t("hide");
+      void titles;
+    }
+
+    $("lang").addEventListener("click", () => {
+      lang = lang === "zh" ? "en" : "zh";
+      localStorage.setItem(KEY, lang);
+      paint();
+      if (googleClient && !$("google-wrap").hidden) loadGoogle();
+    });
+    $("toggle").addEventListener("click", () => {
+      mode = mode === "register" ? "login" : "register";
+      $("err").textContent = "";
+      paint();
+    });
+    $("forgot").addEventListener("click", () => {
+      mode = mode === "login" ? "forgot" : "login";
+      $("err").textContent = "";
+      $("err").className = "err";
+      paint();
+    });
+    function toggleEye(inputId, buttonId) {
+      const input = $(inputId);
+      input.type = input.type === "password" ? "text" : "password";
+      $(buttonId).textContent = input.type === "password" ? t("show") : t("hide");
+    }
+    $("eye").addEventListener("click", () => toggleEye("password", "eye"));
+    $("eye2").addEventListener("click", () => toggleEye("confirm", "eye2"));
+    $("send-code").addEventListener("click", async () => {
+      const err = $("err");
+      err.className = "err";
+      err.textContent = "";
+      const email = $("email").value.trim();
+      if (!email) {
+        err.textContent = t("bad_email");
+        return;
+      }
+      $("send-code").disabled = true;
+      try {
+        const res = await fetch("/api/register/code", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.error) {
+          err.textContent = t(data.code) || data.error || t("network");
+          $("send-code").disabled = false;
+          return;
+        }
+        err.className = "err ok";
+        err.textContent = t("codeSent");
+        codeWait = 60;
+        paint();
+        clearInterval(codeTimer);
+        codeTimer = setInterval(() => {
+          codeWait -= 1;
+          if (codeWait <= 0) {
+            codeWait = 0;
+            clearInterval(codeTimer);
+          }
+          const send = $("send-code");
+          send.disabled = codeWait > 0;
+          send.textContent = codeWait > 0 ? t("wait").replace("{n}", String(codeWait)) : t("sendCode");
+        }, 1000);
+      } catch (_error) {
+        err.textContent = t("network");
+        $("send-code").disabled = false;
+      }
+    });
+    $("form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const err = $("err");
+      err.className = "err";
+      err.textContent = "";
+      const email = $("email").value.trim();
+      const password = $("password").value;
+      const confirm = $("confirm").value;
+      const code = $("code").value.trim();
+      if (mode !== "forgot" && mode !== "reset" && (!email || !password)) {
+        err.textContent = t("missing");
+        return;
+      }
+      if ((mode === "register" || mode === "reset") && password.length < 8) {
+        err.textContent = t("weak_password");
+        return;
+      }
+      if ((mode === "register" || mode === "reset") && password !== confirm) {
+        err.textContent = t("mismatch");
+        return;
+      }
+      if (mode === "register" && !/^\d{6}$/.test(code)) {
+        err.textContent = t("bad_code");
+        return;
+      }
+      const url = mode === "register" ? "/api/register" : mode === "forgot" ? "/api/forgot" : mode === "reset" ? "/api/reset" : "/api/login";
+      const body = mode === "forgot" ? { email } : mode === "reset" ? { token, password, confirm } : mode === "register" ? { email, password, confirm, code } : { email, password };
+      $("submit").disabled = true;
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.error || data.code) {
+          if (res.ok && data.ok) {
+            /* fall through */
+          } else {
+            $("card").classList.remove("shake");
+            void $("card").offsetWidth;
+            $("card").classList.add("shake");
+            err.textContent = t(data.code) || data.error || t("network");
+            return;
+          }
+        }
+        if (mode === "forgot") {
+          err.className = "err ok";
+          err.textContent = t("sent");
+          return;
+        }
+        if (mode === "reset") {
+          mode = "login";
+          paint();
+          err.className = "err ok";
+          err.textContent = t("resetOk");
+          return;
+        }
+        location.href = "/app";
+      } catch (_error) {
+        err.textContent = t("network");
+      } finally {
+        $("submit").disabled = false;
+      }
+    });
+    async function onGoogle(response) {
+      const err = $("err");
+      err.className = "err";
+      err.textContent = "";
+      try {
+        const res = await fetch("/api/login/google", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ credential: response && response.credential })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.error) {
+          err.textContent = t(data.code) || data.error || t("bad_google");
+          return;
+        }
+        location.href = "/app";
+      } catch (_error) {
+        err.textContent = t("network");
+      }
+    }
+    function mountGoogle() {
+      const slot = $("google-slot");
+      slot.replaceChildren();
+      google.accounts.id.initialize({
+        client_id: googleClient,
+        callback: onGoogle,
+        ux_mode: "popup"
+      });
+      google.accounts.id.renderButton(slot, {
+        theme: "filled_black",
+        size: "large",
+        width: 320,
+        text: "continue_with",
+        shape: "rectangular",
+        locale: lang === "en" ? "en" : "zh_CN"
+      });
+    }
+    function loadGoogle() {
+      if (!googleClient) return;
+      if (window.google && google.accounts && google.accounts.id) {
+        mountGoogle();
+        return;
+      }
+      if (document.getElementById("google-sdk")) return;
+      const script = document.createElement("script");
+      script.id = "google-sdk";
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.onload = () => { if (!$("google-wrap").hidden) mountGoogle(); };
+      document.head.appendChild(script);
+    }
+    fetch("/api/auth/config").then((res) => res.json()).then((data) => {
+      googleClient = (data && data.google_client_id) || "";
+      paint();
+      loadGoogle();
+    }).catch(() => {});
+    paint();
+  </script>
+</body>
+</html>

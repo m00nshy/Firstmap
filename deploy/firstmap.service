@@ -1,0 +1,18 @@
+[Unit]
+Description=FirstMap market dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=firstmap
+WorkingDirectory=/opt/firstmap
+Environment=FIRSTMAP_DATA=/var/lib/firstmap
+Environment=FIRSTMAP_PUBLIC_BASE=https://firstmap.example.com
+EnvironmentFile=-/etc/firstmap/firstmap.env
+ExecStart=/opt/firstmap/.venv/bin/python -u /opt/firstmap/main.py --server --host 127.0.0.1 --port 8788
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

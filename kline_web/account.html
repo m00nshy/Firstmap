@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FirstMap 账户</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg: #0b0f16;
+      --card: #131a26;
+      --card2: #101722;
+      --fg: #e8edf4;
+      --muted: #8b97a8;
+      --line: #263142;
+      --gold: #f5c84b;
+      --gold-deep: #8a6a12;
+      --up: #26a69a;
+      --down: #ef5350;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(760px 340px at 8% -4%, rgba(245, 200, 75, 0.13), transparent 60%),
+        radial-gradient(620px 320px at 96% 12%, rgba(38, 166, 154, 0.1), transparent 62%),
+        var(--bg);
+      color: var(--fg);
+      font: 15px/1.5 "Segoe UI", "Microsoft YaHei UI", sans-serif;
+    }
+    main { width: min(960px, calc(100% - 32px)); margin: 0 auto; padding: 22px 0 64px; }
+    a { color: var(--gold); text-decoration: none; }
+    button, input { font: inherit; }
+    [hidden] { display: none !important; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+    .back { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+    .back:hover { color: var(--fg); }
+    .back svg { width: 16px; height: 16px; }
+    .brand {
+      font-weight: 800; font-size: 16px;
+      background: linear-gradient(90deg, #f5c84b, #d4a017);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .ghost {
+      background: transparent; color: var(--fg); border: 1px solid var(--line);
+      border-radius: 8px; padding: 6px 12px; cursor: pointer;
+    }
+    .ghost:hover { border-color: var(--gold-deep); }
+    .ghost.warn { color: var(--down); }
+    .ghost.warn:hover { border-color: rgba(239, 83, 80, 0.6); }
+    .ghost:disabled { opacity: 0.5; cursor: default; }
+
+    .hero {
+      display: flex; gap: 18px; align-items: center; flex-wrap: wrap;
+      padding: 20px; border: 1px solid var(--line); border-radius: 16px;
+      background: linear-gradient(135deg, rgba(245, 200, 75, 0.08), rgba(19, 26, 38, 0.9) 45%);
+      margin-bottom: 14px;
+    }
+    .avatar {
+      width: 64px; height: 64px; border-radius: 18px; flex: none;
+      display: grid; place-items: center;
+      background: #1b2330; border: 1px solid #2c3848; color: #d7dee8;
+    }
+    .avatar svg { width: 34px; height: 34px; }
+    .who { flex: 1; min-width: 220px; }
+    h1 { margin: 0; font-size: 22px; word-break: break-all; }
+    .tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .tag {
+      font-size: 12px; padding: 2px 9px; border-radius: 999px;
+      border: 1px solid var(--line); color: var(--muted); background: var(--card2);
+    }
+    .tag.gold { color: var(--gold); border-color: var(--gold-deep); background: rgba(245, 200, 75, 0.08); }
+    .tag.teal { color: var(--up); border-color: rgba(38, 166, 154, 0.5); background: rgba(38, 166, 154, 0.08); }
+
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+    .stat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+    .stat span { display: block; color: var(--muted); font-size: 12px; }
+    .stat b { display: block; margin-top: 4px; font-size: 20px; font-variant-numeric: tabular-nums; }
+    .stat small { color: var(--muted); font-size: 12px; }
+
+    .tabs { display: flex; gap: 6px; margin: 4px 0 12px; border-bottom: 1px solid var(--line); }
+    .tab {
+      background: none; border: 0; color: var(--muted); padding: 10px 14px; cursor: pointer;
+      border-bottom: 2px solid transparent; margin-bottom: -1px;
+    }
+    .tab:hover { color: var(--fg); }
+    .tab.on { color: var(--gold); border-bottom-color: var(--gold); }
+
+    section {
+      background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+      padding: 18px; margin-bottom: 14px;
+    }
+    h2 { margin: 0 0 4px; font-size: 16px; }
+    .lead { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    .plans { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .plan { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: var(--card2); }
+    .plan.on { border-color: var(--gold-deep); box-shadow: inset 0 0 0 1px rgba(245, 200, 75, 0.22); }
+    .plan header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .plan b { font-size: 17px; }
+    .badge { font-size: 12px; color: var(--gold); }
+    .plan ul { margin: 12px 0 0; padding: 0; list-style: none; }
+    .plan li { position: relative; padding-left: 20px; margin: 6px 0; color: #c4ccd8; font-size: 14px; }
+    .plan li::before {
+      content: ""; position: absolute; left: 3px; top: 7px; width: 8px; height: 4px;
+      border-left: 2px solid var(--up); border-bottom: 2px solid var(--up); transform: rotate(-45deg);
+    }
+    .plan.member li::before { border-color: var(--gold); }
+    .meter { margin-top: 16px; }
+    .meter-top { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+    .bar { height: 8px; border-radius: 999px; background: #0c121b; border: 1px solid var(--line); overflow: hidden; margin-top: 6px; }
+    .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #d4a017, #f5c84b); transition: width 0.5s; }
+    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+    .note { margin: 0; color: var(--muted); font-size: 13px; }
+    .choices { display: flex; gap: 10px; flex-wrap: wrap; }
+    .choice {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+      min-width: 150px; padding: 10px 16px; border-radius: 10px; cursor: pointer;
+      border: 1px solid var(--gold-deep); background: rgba(245, 200, 75, 0.08); color: var(--fg);
+    }
+    .choice:hover { background: rgba(245, 200, 75, 0.16); }
+    .choice:disabled { opacity: 0.55; cursor: wait; }
+    .choice b { color: var(--gold); font-size: 16px; }
+    .choice span { color: var(--muted); font-size: 12px; }
+
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid2 section { margin-bottom: 0; }
+    label { display: block; margin: 10px 0 6px; color: var(--muted); font-size: 12px; }
+    input[type="password"] {
+      width: 100%; background: var(--card2); color: var(--fg);
+      border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+    }
+    input:focus { outline: none; border-color: var(--gold-deep); }
+    .submit {
+      margin-top: 14px; border: 0; border-radius: 10px; padding: 10px 18px; cursor: pointer;
+      font-weight: 700; color: #10141c; background: linear-gradient(135deg, #f5c84b, #d4a017);
+    }
+    .submit:disabled { opacity: 0.55; cursor: default; }
+    .msg { min-height: 1.3em; margin: 10px 0 0; color: var(--down); font-size: 13px; }
+    .msg.ok { color: var(--up); }
+    .kv { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; font-size: 14px; }
+    .kv span { color: var(--muted); }
+    .kv b { font-weight: 600; word-break: break-all; }
+    .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+    .seg button { background: transparent; color: var(--muted); border: 0; padding: 6px 14px; cursor: pointer; }
+    .seg button.on { background: rgba(245, 200, 75, 0.12); color: var(--gold); }
+    .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 20px; }
+    @media (max-width: 760px) {
+      .stats { grid-template-columns: 1fr 1fr; }
+      .plans, .grid2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="top">
+      <a class="back" id="back" href="/app">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>
+        <span id="back-text">返回图表</span>
+      </a>
+      <span class="brand">FirstMap</span>
+      <button class="ghost" id="lang" type="button">EN</button>
+    </div>
+
+    <div class="hero">
+      <div class="avatar" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="8" r="3.2"/>
+          <path d="M5.6 19.2c1.3-3.1 3.5-4.6 6.4-4.6s5.1 1.5 6.4 4.6"/>
+        </svg>
+      </div>
+      <div class="who">
+        <h1 id="email">—</h1>
+        <div class="tags" id="tags"></div>
+      </div>
+      <a class="ghost" id="admin" href="/admin" hidden>用户管理</a>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><span id="st-plan-k">当前计划</span><b id="st-plan">—</b></div>
+      <div class="stat"><span id="st-left-k">会员剩余</span><b id="st-left">—</b></div>
+      <div class="stat"><span id="st-days-k">已加入</span><b id="st-days">—</b></div>
+      <div class="stat"><span id="st-sess-k">登录设备</span><b id="st-sess">—</b></div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab on" type="button" data-tab="plan" id="tab-plan">订阅</button>
+      <button class="tab" type="button" data-tab="security" id="tab-security">安全</button>
+      <button class="tab" type="button" data-tab="prefs" id="tab-prefs">偏好</button>
+    </div>
+
+    <div data-pane="plan">
+      <section>
+        <h2 id="plan-title">订阅计划</h2>
+        <p class="lead" id="plan-lead"></p>
+        <div class="plans">
+          <article class="plan" id="plan-free">
+            <header><b id="free-name">免费</b><span class="badge" id="free-badge"></span></header>
+            <ul id="free-list"></ul>
+          </article>
+          <article class="plan member" id="plan-member">
+            <header><b id="member-name">会员</b><span class="badge" id="member-badge"></span></header>
+            <ul id="member-list"></ul>
+          </article>
+        </div>
+        <div class="meter" id="meter" hidden>
+          <div class="meter-top"><span id="meter-label"></span><span id="meter-value"></span></div>
+          <div class="bar"><i id="meter-bar"></i></div>
+        </div>
+        <div class="row">
+          <button class="submit" id="subscribe" type="button" disabled>在线开通</button>
+          <div class="choices" id="choices" hidden></div>
+          <button class="ghost" id="portal" type="button" hidden>管理订阅</button>
+          <p class="note" id="plan-note"></p>
+        </div>
+        <p class="msg" id="bill-msg"></p>
+      </section>
+      <section>
+        <h2 id="bill-title">订阅信息</h2>
+        <div class="kv">
+          <span id="kv-status-k">状态</span><b id="kv-status">—</b>
+          <span id="kv-until-k">到期时间</span><b id="kv-until">—</b>
+          <span id="kv-pay-k">付款方式</span><b id="kv-pay">—</b>
+        </div>
+      </section>
+    </div>
+
+    <div data-pane="security" hidden>
+      <div class="grid2">
+        <section>
+          <h2 id="pass-title">修改密码</h2>
+          <p class="lead" id="pass-note"></p>
+          <form id="pass-form">
+            <label id="pass-label" for="password">新密码</label>
+            <input id="password" type="password" minlength="8" autocomplete="new-password" required />
+            <label id="confirm-label" for="confirm">确认密码</label>
+            <input id="confirm" type="password" minlength="8" autocomplete="new-password" required />
+            <button class="submit" id="save" type="submit">保存</button>
+            <p class="msg" id="pass-msg"></p>
+          </form>
+        </section>
+        <section>
+          <h2 id="dev-title">登录设备</h2>
+          <p class="lead" id="dev-note"></p>
+          <div class="kv">
+            <span id="dev-count-k">当前登录</span><b id="dev-count">—</b>
+            <span id="dev-keep-k">登录有效期</span><b id="dev-keep">14 天</b>
+          </div>
+          <div class="row"><button class="ghost warn" id="drop-others" type="button">退出其他设备</button></div>
+          <p class="msg" id="dev-msg"></p>
+        </section>
+      </div>
+    </div>
+
+    <div data-pane="prefs" hidden>
+      <div class="grid2">
+        <section>
+          <h2 id="lang-title">界面语言</h2>
+          <p class="lead" id="lang-note"></p>
+          <div class="seg"><button type="button" data-lang="zh">中文</button><button type="button" data-lang="en">English</button></div>
+        </section>
+        <section>
+          <h2 id="local-title">本机图表设置</h2>
+          <p class="lead" id="local-note"></p>
+          <button class="ghost" id="clear-local" type="button">恢复默认</button>
+          <p class="msg" id="local-msg"></p>
+        </section>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span class="note" id="foot-note"></span>
+      <form method="post" action="/api/logout" style="margin:0"><button class="ghost" id="logout" type="submit">退出登录</button></form>
+    </div>
+  </main>
+  <script>
+    const KEY = "firstmap_lang";
+    const LOCAL_KEYS = [
+      "firstmap_show_heat", "firstmap_show_vwap", "firstmap_show_anomaly", "firstmap_split_heat",
+      "firstmap_anomaly_strict", "firstmap_vol_frac", "firstmap_chart_h", "firstmap_heat_w",
+      "firstmap_vwap_h", "firstmap_side_off", "firstmap_show_ma"
+    ];
+    const copy = {
+      zh: {
+        title: "FirstMap 账户",
+        lang: "EN",
+        back: "返回图表",
+        admin: "用户管理",
+        tagAdmin: "管理员",
+        tagMember: "会员",
+        tagFree: "免费用户",
+        stPlan: "当前计划",
+        stLeft: "会员剩余",
+        stDays: "已加入",
+        stSess: "登录设备",
+        dayUnit: "{n} 天",
+        forever: "长期",
+        none: "未开通",
+        tabPlan: "订阅",
+        tabSecurity: "安全",
+        tabPrefs: "偏好",
+        plan: "订阅计划",
+        planLead: "热力图、分化热力和最多 10 条 DIY 均线，每个账号都能用。异常 K 线筛选需要会员。",
+        free: "免费",
+        member: "会员",
+        current: "当前",
+        until: "至 {date}",
+        always: "长期可用",
+        freeItems: ["K 线、自选和价位线", "最多 10 条 DIY 均线", "成交量热力图和分化热力"],
+        memberItems: ["异常 K 线筛选和更细周期", "订阅记录会保留", "其余图表功能每个账号都能用", "定好之后可以再加会员功能"],
+        meter: "会员时间",
+        meterValue: "剩 {n} 天",
+        subscribe: "在线开通",
+        planFree: "在线付款还在接入，现在需要开通请联系管理员。",
+        planMember: "到期后异常筛选会关闭。热力、分化和 DIY 均线仍然都能用。",
+        planAdmin: "管理员可以在用户管理里给别人开通。管理员本身可以使用全部功能。",
+        bill: "订阅信息",
+        status: "状态",
+        untilK: "到期时间",
+        pay: "付款方式",
+        stActive: "生效中",
+        stFree: "免费",
+        stAdmin: "管理员",
+        payManual: "管理员开通",
+        payNone: "—",
+        payStripe: "银行卡自动续费",
+        planPay: "选一个方案，付款在 Stripe 的安全页面完成。到期自动续费，随时可以取消。",
+        planSub: "订阅会自动续费。取消、换卡和发票都在「管理订阅」里。",
+        portal: "管理订阅",
+        perMonth: "每月",
+        perYear: "每年",
+        planMonth: "按月订阅",
+        planYear: "按年订阅",
+        opening: "正在打开付款页面…",
+        paidWait: "付款完成，正在开通会员…",
+        paidOk: "会员已开通，回到图表刷新一下就能用",
+        paidSlow: "付款已收到，会员可能要再等一会儿，稍后刷新这一页",
+        canceled: "已取消付款，没有扣费",
+        already: "已经在订阅中，可以在管理订阅里修改",
+        billFail: "付款页面暂时打不开，请稍后再试",
+        stripe_perm: "这把密钥权限不够，请改用标准 Secret key",
+        subActive: "生效中",
+        subTrial: "试用中",
+        subPastDue: "扣款失败，正在重试",
+        subCanceled: "已取消",
+        subUnpaid: "未付款",
+        subIncomplete: "等待付款",
+        pass: "修改密码",
+        passNote: "保存后其他设备需要重新登录。用 Google 登录的账号设了密码后，邮箱和密码也能登录。",
+        newPassword: "新密码",
+        confirm: "确认密码",
+        save: "保存",
+        saved: "密码已更新，其他设备已退出",
+        mismatch: "两次输入的密码不一致",
+        weak: "密码至少 8 位",
+        network: "网络出错，请再试一次",
+        dev: "登录设备",
+        devNote: "每台电脑或浏览器登录一次算一台。不认识的登录可以全部退出。",
+        devCount: "当前登录",
+        devKeep: "登录有效期",
+        devKeepValue: "14 天",
+        devUnit: "{n} 台",
+        dropOthers: "退出其他设备",
+        dropped: "已退出 {n} 台其他设备",
+        droppedNone: "没有其他设备在登录",
+        langTitle: "界面语言",
+        langNote: "图表、首页和登录页都会用这个语言。",
+        local: "本机图表设置",
+        localNote: "把这台电脑上的面板大小、开关和异常筛选力度恢复成默认。自选存在账号里，价位线会保留。",
+        clear: "恢复默认",
+        cleared: "已恢复，回到图表就能看到",
+        logout: "退出登录",
+        foot: "账号问题可以联系管理员。"
+      },
+      en: {
+        title: "FirstMap account",
+        lang: "中文",
+        back: "Back to chart",
+        admin: "Users",
+        tagAdmin: "Admin",
+        tagMember: "Member",
+        tagFree: "Free",
+        stPlan: "Plan",
+        stLeft: "Member time left",
+        stDays: "Joined",
+        stSess: "Signed-in devices",
+        dayUnit: "{n} d",
+        forever: "Always",
+        none: "None",
+        tabPlan: "Plan",
+        tabSecurity: "Security",
+        tabPrefs: "Preferences",
+        plan: "Plan",
+        planLead: "The heatmap, split heat, and up to 10 DIY averages work on every account. Unusual candles need a membership.",
+        free: "Free",
+        member: "Member",
+        current: "Current",
+        until: "until {date}",
+        always: "Always on",
+        freeItems: ["Candles, watchlist, and price lines", "Up to 10 DIY averages", "Volume heatmap and split heat"],
+        memberItems: ["Unusual candles and a finer interval", "Existing subscriptions stay on record", "The other chart tools stay open to every account", "More member tools can be added later"],
+        meter: "Member time",
+        meterValue: "{n} days left",
+        subscribe: "Subscribe online",
+        planFree: "Online payment is on the way. Ask an admin to turn member tools on for now.",
+        planMember: "When it ends, unusual candles turn off. The heatmap, split heat, and DIY averages stay on.",
+        planAdmin: "Admins can grant membership in user management. An admin can use every tool.",
+        bill: "Subscription",
+        status: "Status",
+        untilK: "Ends",
+        pay: "Payment",
+        stActive: "Active",
+        stFree: "Free",
+        stAdmin: "Admin",
+        payManual: "Granted by admin",
+        payNone: "—",
+        payStripe: "Card, renews automatically",
+        planPay: "Pick a plan and pay on Stripe's secure page. It renews automatically and you can cancel any time.",
+        planSub: "Your subscription renews automatically. Cancel, change card, or get invoices in Manage subscription.",
+        portal: "Manage subscription",
+        perMonth: "per month",
+        perYear: "per year",
+        planMonth: "Monthly",
+        planYear: "Yearly",
+        opening: "Opening the payment page…",
+        paidWait: "Payment done. Turning on member tools…",
+        paidOk: "Member tools are on. Refresh the chart to use them.",
+        paidSlow: "Payment received. Member tools may take a moment; refresh this page shortly.",
+        canceled: "Payment canceled. Nothing was charged.",
+        already: "You already have a subscription. Change it in Manage subscription.",
+        billFail: "The payment page could not open. Try again later.",
+        stripe_perm: "This API key is missing permissions. Use the standard Secret key.",
+        subActive: "Active",
+        subTrial: "Trial",
+        subPastDue: "Payment failed, retrying",
+        subCanceled: "Canceled",
+        subUnpaid: "Unpaid",
+        subIncomplete: "Awaiting payment",
+        pass: "Password",
+        passNote: "Saving signs out your other devices. A Google account with a password can also sign in by email.",
+        newPassword: "New password",
+        confirm: "Confirm password",
+        save: "Save",
+        saved: "Password updated. Other devices were signed out.",
+        mismatch: "The two passwords do not match",
+        weak: "Use at least 8 characters",
+        network: "Network error. Try again.",
+        dev: "Devices",
+        devNote: "Each browser that signs in counts once. Sign out the rest if any look unfamiliar.",
+        devCount: "Signed in",
+        devKeep: "Session length",
+        devKeepValue: "14 days",
+        devUnit: "{n}",
+        dropOthers: "Sign out other devices",
+        dropped: "Signed out {n} other devices",
+        droppedNone: "No other devices are signed in",
+        langTitle: "Language",
+        langNote: "Used by the chart, homepage, and sign-in page.",
+        local: "Chart settings on this computer",
+        localNote: "Reset pane sizes, tool switches, and the unusual-candle slider. The watchlist stays on the account, and price lines stay on this computer.",
+        clear: "Reset",
+        cleared: "Done. Open the chart to see it.",
+        logout: "Sign out",
+        foot: "Ask an admin for account help."
+      }
+    };
+    let lang = localStorage.getItem(KEY) === "en" ? "en" : "zh";
+    let me = null;
+    let plans = [];
+    const PAID = new Set(["active", "trialing", "past_due"]);
+    const SUB_LABELS = {
+      active: "subActive", trialing: "subTrial", past_due: "subPastDue",
+      canceled: "subCanceled", unpaid: "subUnpaid", incomplete: "subIncomplete", incomplete_expired: "subCanceled"
+    };
+    const $ = (id) => document.getElementById(id);
+    const t = (key) => copy[lang][key];
+    const fill = (text, n) => text.replace("{n}", String(n));
+    const DAY = 86400000;
+
+    function stamp(value) {
+      if (!value) return "";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value).slice(0, 10);
+      return new Intl.DateTimeFormat(lang === "en" ? "en-US" : "zh-CN", {
+        timeZone: "Asia/Shanghai", year: "numeric", month: "short", day: "numeric"
+      }).format(date);
+    }
+    function daysLeft(value) {
+      const end = Date.parse(value || "");
+      if (!Number.isFinite(end)) return 0;
+      return Math.max(0, Math.ceil((end - Date.now()) / DAY));
+    }
+    function daysSince(value) {
+      const start = Date.parse(value || "");
+      if (!Number.isFinite(start)) return 0;
+      return Math.max(1, Math.floor((Date.now() - start) / DAY) + 1);
+    }
+    function list(id, items) {
+      $(id).replaceChildren(...items.map((item) => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        return li;
+      }));
+    }
+    function tag(text, kind) {
+      const span = document.createElement("span");
+      span.className = "tag" + (kind ? " " + kind : "");
+      span.textContent = text;
+      return span;
+    }
+    function setText(map) {
+      Object.entries(map).forEach(([id, key]) => { $(id).textContent = t(key); });
+    }
+
+    function paint() {
+      document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+      document.title = t("title");
+      setText({
+        lang: "lang", "back-text": "back", admin: "admin",
+        "st-plan-k": "stPlan", "st-left-k": "stLeft", "st-days-k": "stDays", "st-sess-k": "stSess",
+        "tab-plan": "tabPlan", "tab-security": "tabSecurity", "tab-prefs": "tabPrefs",
+        "plan-title": "plan", "plan-lead": "planLead", "free-name": "free", "member-name": "member",
+        "meter-label": "meter", subscribe: "subscribe", "bill-title": "bill",
+        "kv-status-k": "status", "kv-until-k": "untilK", "kv-pay-k": "pay",
+        "pass-title": "pass", "pass-note": "passNote", "pass-label": "newPassword",
+        "confirm-label": "confirm", save: "save",
+        "dev-title": "dev", "dev-note": "devNote", "dev-count-k": "devCount", "dev-keep-k": "devKeep",
+        "dev-keep": "devKeepValue", "drop-others": "dropOthers",
+        "lang-title": "langTitle", "lang-note": "langNote",
+        "local-title": "local", "local-note": "localNote", "clear-local": "clear",
+        logout: "logout", "foot-note": "foot"
+      });
+      list("free-list", t("freeItems"));
+      list("member-list", t("memberItems"));
+      document.querySelectorAll("[data-lang]").forEach((btn) => btn.classList.toggle("on", btn.dataset.lang === lang));
+      if (!me) return;
+
+      const admin = !!me.admin;
+      const member = !!me.member;
+      const left = daysLeft(me.member_until);
+      $("email").textContent = me.email || "—";
+      $("admin").hidden = !admin;
+      const tags = [];
+      if (admin) tags.push(tag(t("tagAdmin"), "gold"));
+      tags.push(member || admin ? tag(t("tagMember"), "teal") : tag(t("tagFree")));
+      $("tags").replaceChildren(...tags);
+
+      $("st-plan").textContent = member || admin ? t("member") : t("free");
+      $("st-left").textContent = admin ? t("forever") : member ? fill(t("dayUnit"), left) : t("none");
+      $("st-days").textContent = fill(t("dayUnit"), daysSince(me.created_at));
+      $("st-sess").textContent = fill(t("devUnit"), me.sessions || 1);
+      $("dev-count").textContent = fill(t("devUnit"), me.sessions || 1);
+
+      const on = member || admin;
+      $("plan-free").classList.toggle("on", !on);
+      $("plan-member").classList.toggle("on", on);
+      $("free-badge").textContent = on ? "" : t("current");
+      if (admin) {
+        $("member-badge").textContent = t("always");
+        $("plan-note").textContent = t("planAdmin");
+      } else if (member) {
+        $("member-badge").textContent = t("until").replace("{date}", stamp(me.member_until));
+        $("plan-note").textContent = t("planMember");
+      } else {
+        $("member-badge").textContent = "";
+        $("plan-note").textContent = t("planFree");
+      }
+      const paying = me.subscribed && PAID.has(me.subscription_status);
+      const online = !!me.billing_ready;
+      $("subscribe").hidden = admin || online;
+      $("choices").hidden = !online || paying || admin;
+      $("portal").hidden = !online || !me.has_customer;
+      $("portal").textContent = t("portal");
+      if (online && !paying) paintChoices();
+      if (online && paying) $("plan-note").textContent = t("planSub");
+      else if (online && !admin && !member) $("plan-note").textContent = t("planPay");
+
+      $("meter").hidden = admin || !member;
+      if (member && !admin) {
+        const span = left > 31 ? 365 : 30;
+        $("meter-value").textContent = fill(t("meterValue"), left);
+        $("meter-bar").style.width = Math.min(100, Math.round((left / span) * 100)) + "%";
+      }
+
+      const subKey = SUB_LABELS[me.subscription_status];
+      $("kv-status").textContent = me.subscribed && subKey ? t(subKey) : admin ? t("stAdmin") : member ? t("stActive") : t("stFree");
+      $("kv-until").textContent = admin && !me.subscribed ? t("forever") : member ? stamp(me.member_until) : "—";
+      $("kv-pay").textContent = me.subscribed ? t("payStripe") : member && !admin ? t("payManual") : t("payNone");
+    }
+
+    function money(plan) {
+      if (plan.amount == null || !plan.currency) return "";
+      const zeroDecimal = ["JPY", "KRW", "VND", "CLP"].includes(plan.currency);
+      const value = zeroDecimal ? plan.amount : plan.amount / 100;
+      try {
+        return new Intl.NumberFormat(lang === "en" ? "en-US" : "zh-CN", {
+          style: "currency", currency: plan.currency, maximumFractionDigits: zeroDecimal ? 0 : 2
+        }).format(value);
+      } catch (_error) {
+        return `${value} ${plan.currency}`;
+      }
+    }
+    function paintChoices() {
+      const box = $("choices");
+      box.replaceChildren(...plans.map((plan) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "choice";
+        const name = document.createElement("span");
+        name.textContent = plan.plan === "year" ? t("planYear") : t("planMonth");
+        const price = document.createElement("b");
+        price.textContent = money(plan) || name.textContent;
+        const per = document.createElement("span");
+        per.textContent = plan.plan === "year" ? t("perYear") : t("perMonth");
+        btn.append(name, price, per);
+        btn.addEventListener("click", () => startCheckout(plan.plan, btn));
+        return btn;
+      }));
+    }
+    async function startCheckout(plan, btn) {
+      const msg = $("bill-msg");
+      msg.className = "msg ok";
+      msg.textContent = t("opening");
+      document.querySelectorAll(".choice").forEach((b) => { b.disabled = true; });
+      try {
+        const { res, data } = await post("/api/billing/checkout", { plan });
+        if (res.ok && data.url) {
+          location.href = data.url;
+          return;
+        }
+        msg.className = "msg";
+        msg.textContent = data.code === "already" ? t("already") : t(data.code) || t("billFail");
+      } catch (error) {
+        if (error.message !== "auth") {
+          msg.className = "msg";
+          msg.textContent = t("billFail");
+        }
+      }
+      document.querySelectorAll(".choice").forEach((b) => { b.disabled = false; });
+      void btn;
+    }
+    async function loadPlans() {
+      const res = await fetch("/api/billing/plans");
+      if (!res.ok) return;
+      const data = await res.json();
+      plans = Array.isArray(data.plans) ? data.plans : [];
+      paint();
+    }
+    async function afterPayment() {
+      const flag = new URLSearchParams(location.search).get("billing");
+      if (!flag) return;
+      history.replaceState(null, "", "/account");
+      const msg = $("bill-msg");
+      if (flag === "cancel") {
+        msg.className = "msg";
+        msg.textContent = t("canceled");
+        return;
+      }
+      if (flag !== "success") return;
+      msg.className = "msg ok";
+      msg.textContent = t("paidWait");
+      for (let i = 0; i < 12; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        await loadMe();
+        if (me && me.member && me.subscribed) {
+          msg.textContent = t("paidOk");
+          return;
+        }
+      }
+      msg.textContent = t("paidSlow");
+    }
+
+    function setLang(next) {
+      lang = next === "en" ? "en" : "zh";
+      localStorage.setItem(KEY, lang);
+      paint();
+    }
+    $("lang").addEventListener("click", () => setLang(lang === "zh" ? "en" : "zh"));
+    document.querySelectorAll("[data-lang]").forEach((btn) => {
+      btn.addEventListener("click", () => setLang(btn.dataset.lang));
+    });
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("on", b === btn));
+        document.querySelectorAll("[data-pane]").forEach((pane) => {
+          pane.hidden = pane.dataset.pane !== btn.dataset.tab;
+        });
+      });
+    });
+
+    async function post(url, body) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body || {})
+      });
+      if (res.status === 401) {
+        location.href = "/login";
+        throw new Error("auth");
+      }
+      const data = await res.json().catch(() => ({}));
+      return { res, data };
+    }
+
+    async function loadMe() {
+      const res = await fetch("/api/me");
+      if (res.status === 401) {
+        location.href = "/login";
+        return;
+      }
+      me = await res.json();
+      paint();
+    }
+
+    $("pass-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const msg = $("pass-msg");
+      msg.className = "msg";
+      const password = $("password").value;
+      const confirm = $("confirm").value;
+      if (password.length < 8) { msg.textContent = t("weak"); return; }
+      if (password !== confirm) { msg.textContent = t("mismatch"); return; }
+      $("save").disabled = true;
+      try {
+        const { res, data } = await post("/api/password", { password, confirm });
+        if (!res.ok || data.error) {
+          msg.textContent = data.code === "mismatch" ? t("mismatch") : data.code === "weak_password" ? t("weak") : (data.error || t("network"));
+          return;
+        }
+        await post("/api/sessions/others");
+        msg.className = "msg ok";
+        msg.textContent = t("saved");
+        $("password").value = "";
+        $("confirm").value = "";
+        loadMe().catch(() => {});
+      } catch (error) {
+        if (error.message !== "auth") msg.textContent = t("network");
+      } finally {
+        $("save").disabled = false;
+      }
+    });
+
+    $("drop-others").addEventListener("click", async () => {
+      const msg = $("dev-msg");
+      msg.className = "msg";
+      $("drop-others").disabled = true;
+      try {
+        const { res, data } = await post("/api/sessions/others");
+        if (!res.ok || data.error) { msg.textContent = data.error || t("network"); return; }
+        msg.className = "msg ok";
+        msg.textContent = data.dropped > 0 ? fill(t("dropped"), data.dropped) : t("droppedNone");
+        loadMe().catch(() => {});
+      } catch (error) {
+        if (error.message !== "auth") msg.textContent = t("network");
+      } finally {
+        $("drop-others").disabled = false;
+      }
+    });
+
+    $("clear-local").addEventListener("click", () => {
+      LOCAL_KEYS.forEach((key) => localStorage.removeItem(key));
+      const msg = $("local-msg");
+      msg.className = "msg ok";
+      msg.textContent = t("cleared");
+    });
+
+    $("portal").addEventListener("click", async () => {
+      const msg = $("bill-msg");
+      $("portal").disabled = true;
+      try {
+        const { res, data } = await post("/api/billing/portal");
+        if (res.ok && data.url) {
+          location.href = data.url;
+          return;
+        }
+        msg.className = "msg";
+        msg.textContent = t("billFail");
+      } catch (error) {
+        if (error.message !== "auth") msg.textContent = t("billFail");
+      }
+      $("portal").disabled = false;
+    });
+
+    paint();
+    loadMe().then(() => {
+      if (me && me.billing_ready) loadPlans().catch(() => {});
+      afterPayment().catch(() => {});
+    }).catch(() => {});
+  </script>
+</body>
+</html>
